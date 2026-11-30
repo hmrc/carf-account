@@ -119,8 +119,7 @@ class RcaspConnector @Inject() (
     sendRequest(submitUrl, requestBuilderWithHeaders) { httpResponse =>
       Try(httpResponse.json.as[SubmitRcaspResponse]) match {
         case Success(data)      =>
-          logger.debug(s"[RcaspConnector][processMutationRequest] RCASP submit call successful ! Response: ${Json
-              .prettyPrint(Json.toJson(data))}")
+          logger.debug("[RcaspConnector][processMutationRequest] RCASP submit call successful!")
           Right(data)
         case Failure(exception) =>
           logger.error(
