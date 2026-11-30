@@ -18,6 +18,7 @@ package uk.gov.hmrc.carfaccount.connectors
 
 import cats.data.EitherT
 import com.google.inject.Inject
+import play.api.Logging
 import play.api.http.Status.*
 import play.api.libs.json.Json
 import play.api.libs.ws.JsonBodyWritables.writeableOf_JsValue
@@ -30,7 +31,6 @@ import uk.gov.hmrc.carfaccount.models.*
 import uk.gov.hmrc.http.HttpReads.Implicits.*
 import uk.gov.hmrc.http.client.HttpClientV2
 import uk.gov.hmrc.http.{HeaderCarrier, HttpResponse, StringContextOps}
-import uk.gov.hmrc.carfaccount.utils.LoggerUtil.*
 
 import java.net.URL
 import scala.concurrent.{ExecutionContext, Future}
@@ -38,7 +38,7 @@ import scala.util.{Failure, Success, Try}
 
 class RegistrationConnector @Inject() (val config: AppConfig, val http: HttpClientV2)(implicit
     ec: ExecutionContext
-) {
+) extends Logging {
 
   private val backendBaseUrl = config.registerWithIdBaseUrl
 
@@ -66,26 +66,26 @@ class RegistrationConnector @Inject() (val config: AppConfig, val http: HttpClie
             case OK                                                                               =>
               Try(response.json.as[RegWithIdApiResponse]) match {
                 case Success(data)      =>
-                  logDebug(
+                  logger.debug(
                     s"[RegistrationConnector][registerOrganisationWithID] Register organisation with ID Success!"
                   )
                   Right(data)
                 case Failure(exception) =>
-                  logWarn(
-                    s"[RegistrationConnector][registerOrganisationWithID] Error parsing response as RegWithIdOrgApiResponse. Endpoint: <${endpoint.toURI}> Exception: <${exception.getMessage}>"
+                  logger.error(
+                    s"[RegistrationConnector][registerOrganisationWithID] Error parsing response as RegWithIdOrgApiResponse from registration call. Exception: <${exception.getMessage}>"
                   )
                   Left(JsonValidationError)
               }
             case BAD_REQUEST | UNPROCESSABLE_ENTITY | INTERNAL_SERVER_ERROR | SERVICE_UNAVAILABLE =>
               Left(ErrorDetailsHandler.errorParse(response, endpoint))
             case NOT_FOUND                                                                        =>
-              logWarn( // error as this would stop the progress of the user journey and needs rectifying
-                s"[RegistrationConnector][registerOrganisationWithID] No match could be found for this organisation: status code: ${response.status}, from endpoint: ${endpoint.toURI}"
+              logger.error( // error as this would stop the progress of the user journey and needs rectifying
+                s"[RegistrationConnector][registerOrganisationWithID] No match could be found for this organisation: status code: ${response.status}"
               )
               Left(NotFoundError)
             case _                                                                                =>
-              logWarn(
-                s"[RegistrationConnector][registerOrganisationWithID] Unexpected response: status code: ${response.status}, from endpoint: ${endpoint.toURI}"
+              logger.error(
+                s"[RegistrationConnector][registerOrganisationWithID] Unexpected response from registration call: status code: ${response.status}"
               )
               Left(InternalServerError)
           }
@@ -107,11 +107,11 @@ class RegistrationConnector @Inject() (val config: AppConfig, val http: HttpClie
             case OK                                                                               =>
               Try(response.json.as[RegWithIdApiResponse]) match {
                 case Success(data)      =>
-                  logDebug(s"[RegistrationConnector][registerIndividualWithId] Register individual with ID Success")
+                  logger.debug(s"[RegistrationConnector][registerIndividualWithId] Register individual with ID Success")
                   Right(data)
                 case Failure(exception) =>
-                  logErrorThrow(
-                    s"[RegistrationConnector][registerIndividualWithId] Error parsing response as RegWithIdApiResponse. Endpoint: <${endpoint.toURI}>",
+                  logger.error(
+                    s"[RegistrationConnector][registerIndividualWithId] Error parsing response as RegWithIdApiResponse from registration call. Exception: <${exception.getMessage}>",
                     exception
                   )
                   Left(JsonValidationError)
@@ -119,13 +119,13 @@ class RegistrationConnector @Inject() (val config: AppConfig, val http: HttpClie
             case BAD_REQUEST | UNPROCESSABLE_ENTITY | INTERNAL_SERVER_ERROR | SERVICE_UNAVAILABLE =>
               Left(ErrorDetailsHandler.errorParse(response, endpoint))
             case NOT_FOUND                                                                        =>
-              logWarn(
-                s"[RegistrationConnector][registerIndividualWithId] No match could be found for this user: status code: ${response.status}, from endpoint: ${endpoint.toURI}"
+              logger.error( // error as this would stop the progress of the user journey and needs rectifying
+                s"[RegistrationConnector][registerIndividualWithId] No match could be found for this user: status code: ${response.status}"
               )
               Left(NotFoundError)
             case _                                                                                =>
-              logError(
-                s"[RegistrationConnector][registerIndividualWithId] Unexpected response: status code: ${response.status}, from endpoint: ${endpoint.toURI}"
+              logger.error(
+                s"[RegistrationConnector][registerIndividualWithId] Unexpected response from registration call: status code: ${response.status}"
               )
               Left(InternalServerError)
           }
@@ -137,8 +137,8 @@ class RegistrationConnector @Inject() (val config: AppConfig, val http: HttpClie
   )(implicit hc: HeaderCarrier): EitherT[Future, ApiError, RegWithoutIdApiResponse] =
     EitherT {
       val endpoint: URL = url"${config.registerWithoutIdBaseUrl}"
-      logInfo(
-        s"[RegistrationConnector][registerWithoutId] Calling registerWithoutId API with endpoint: ${endpoint.toURI}"
+      logger.info(
+        s"[RegistrationConnector][registerWithoutId] Calling registerWithoutId API"
       )
       http
         .post(endpoint)
@@ -150,11 +150,11 @@ class RegistrationConnector @Inject() (val config: AppConfig, val http: HttpClie
             case OK                                                                               =>
               Try(response.json.as[RegWithoutIdApiResponse]) match {
                 case Success(response)  =>
-                  logDebug(s"[RegistrationConnector][registerWithoutId] Register without ID Success")
+                  logger.debug(s"[RegistrationConnector][registerWithoutId] Register without ID Success")
                   Right(response)
                 case Failure(exception) =>
-                  logErrorThrow(
-                    s"[RegistrationConnector][registerWithoutId] Error parsing response as RegWithoutIdApiResponse. Endpoint: <${endpoint.toURI}>",
+                  logger.error(
+                    s"[RegistrationConnector][registerWithoutId] Error parsing response as RegWithoutIdApiResponse from registration call.  Exception: <${exception.getMessage}>",
                     exception
                   )
                   Left(JsonValidationError)
@@ -162,8 +162,8 @@ class RegistrationConnector @Inject() (val config: AppConfig, val http: HttpClie
             case BAD_REQUEST | UNPROCESSABLE_ENTITY | INTERNAL_SERVER_ERROR | SERVICE_UNAVAILABLE =>
               Left(ErrorDetailsHandler.errorParse(response, endpoint))
             case _                                                                                =>
-              logWarn(
-                s"[RegistrationConnector][registerWithoutId] Unexpected response: status code: ${response.status}, from endpoint: ${endpoint.toURI}"
+              logger.error(
+                s"[RegistrationConnector][registerWithoutId] Unexpected response from registration call: status code: ${response.status}"
               )
               Left(InternalServerError)
           }
