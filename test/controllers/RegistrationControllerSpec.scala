@@ -18,14 +18,14 @@ package controllers
 
 import base.SpecBase
 import cats.data.EitherT
-import org.mockito.ArgumentMatchers.any
+import org.mockito.ArgumentMatchers.{any, eq as eqTo}
 import org.mockito.Mockito.{reset, when}
 import play.api.inject.bind
 import play.api.libs.json.{JsValue, Json}
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
 import uk.gov.hmrc.carfaccount.controllers.routes
-import uk.gov.hmrc.carfaccount.models.requests.{RegWithIdAutoMatchOrgFrontendRequest, RegWithIdUserEntryOrgFrontendRequest, RegWithNinoIndFrontendRequest, RegWithUtrIndFrontendRequest}
+import uk.gov.hmrc.carfaccount.models.requests.*
 import uk.gov.hmrc.carfaccount.models.responses.{AddressResponse, RegWithIdIndFrontendResponse, RegWithIdOrgFrontendResponse, RegWithoutIdFrontendResponse}
 import uk.gov.hmrc.carfaccount.models.{ApiError, InternalServerError, JsonValidationError, NotFoundError}
 import uk.gov.hmrc.carfaccount.services.RegistrationService
@@ -44,26 +44,26 @@ class RegistrationControllerSpec extends SpecBase {
     address = testAddressResponse
   )
 
-  val testFrontendRequestWithNinoJson: JsValue = Json.toJson(
-    RegWithNinoIndFrontendRequest(
-      requiresNameMatch = true,
-      IDNumber = "test-Nino",
-      IDType = "NINO",
-      dateOfBirth = "test-DOB",
-      firstName = "Alex",
-      lastName = "Hamilton"
-    )
+  val testFrontendRequestWithNino = RegWithNinoIndFrontendRequest(
+    requiresNameMatch = true,
+    IDNumber = "test-Nino",
+    IDType = "NINO",
+    dateOfBirth = "test-DOB",
+    firstName = "Alex",
+    lastName = "Hamilton"
   )
 
-  val testFrontendRequestWithUtrJson: JsValue = Json.toJson(
-    RegWithUtrIndFrontendRequest(
-      requiresNameMatch = true,
-      IDNumber = "test-Utr",
-      IDType = "UTR",
-      firstName = "Alex",
-      lastName = "Hamilton"
-    )
+  val testFrontendRequestWithNinoJson: JsValue = Json.toJson(testFrontendRequestWithNino)
+
+  val testFrontendRequestWithUtr = RegWithUtrIndFrontendRequest(
+    requiresNameMatch = true,
+    IDNumber = "test-Utr",
+    IDType = "UTR",
+    firstName = "Alex",
+    lastName = "Hamilton"
   )
+
+  val testFrontendRequestWithUtrJson: JsValue = Json.toJson(testFrontendRequestWithUtr)
 
   private def testAddressResponse = AddressResponse(
     addressLine1 = "64",
@@ -74,25 +74,23 @@ class RegistrationControllerSpec extends SpecBase {
     countryCode = "GB"
   )
 
-  // user entry organisation
-  val testOrganisationWithUtrUserEntryRequest: JsValue = Json.toJson(
-    RegWithIdUserEntryOrgFrontendRequest(
-      requiresNameMatch = true,
-      IDNumber = "1234567890",
-      IDType = "UTR",
-      organisationName = "Testing Ltd",
-      organisationType = "0001"
-    )
+  val testOrganisationWithUtrUserEntryRequestModel = RegWithIdUserEntryOrgFrontendRequest(
+    requiresNameMatch = true,
+    IDNumber = "1234567890",
+    IDType = "UTR",
+    organisationName = "Testing Ltd",
+    organisationType = "0001"
   )
 
-  // automatch
-  val testOrganisationWithUtrAutoMatchRequest: JsValue = Json.toJson(
-    RegWithIdAutoMatchOrgFrontendRequest(
-      requiresNameMatch = false,
-      IDNumber = "1234567890",
-      IDType = "UTR"
-    )
+  val testOrganisationWithUtrUserEntryRequest: JsValue = Json.toJson(testOrganisationWithUtrUserEntryRequestModel)
+
+  val testOrganisationWithUtrAutoMatchRequestModel = RegWithIdAutoMatchOrgFrontendRequest(
+    requiresNameMatch = false,
+    IDNumber = "1234567890",
+    IDType = "UTR"
   )
+
+  val testOrganisationWithUtrAutoMatchRequest: JsValue = Json.toJson(testOrganisationWithUtrAutoMatchRequestModel)
 
   val testServiceOrganisationResponseBody: JsValue = Json.toJson(
     RegWithIdOrgFrontendResponse(
@@ -118,7 +116,8 @@ class RegistrationControllerSpec extends SpecBase {
   "RegistrationController" - {
     "registerIndividualWithNino" - {
       "must return success response when the service can retrieve a business partner record" in {
-        when(mockService.registerIndWithNino(any())(any())).thenReturn(Future(Right(testServiceResponseSuccess)))
+        when(mockService.registerIndWithNino(eqTo(testFrontendRequestWithNino))(any()))
+          .thenReturn(Future(Right(testServiceResponseSuccess)))
 
         val application = applicationBuilder()
           .overrides(
@@ -138,7 +137,8 @@ class RegistrationControllerSpec extends SpecBase {
       }
 
       "must return not found response when the service cannot retrieve a business partner record" in {
-        when(mockService.registerIndWithNino(any())(any())).thenReturn(Future(Left(NotFoundError)))
+        when(mockService.registerIndWithNino(eqTo(testFrontendRequestWithNino))(any()))
+          .thenReturn(Future(Left(NotFoundError)))
 
         val application = applicationBuilder()
           .overrides(
@@ -159,7 +159,8 @@ class RegistrationControllerSpec extends SpecBase {
       }
 
       "must return internal server error response when the service returns an unexpected error" in {
-        when(mockService.registerIndWithNino(any())(any())).thenReturn(Future(Left(InternalServerError)))
+        when(mockService.registerIndWithNino(eqTo(testFrontendRequestWithNino))(any()))
+          .thenReturn(Future(Left(InternalServerError)))
 
         val application = applicationBuilder()
           .overrides(
@@ -199,7 +200,8 @@ class RegistrationControllerSpec extends SpecBase {
 
     "registerIndividualWithUtr" - {
       "must return success response when the service can retrieve a business partner record" in {
-        when(mockService.registerIndWithUtr(any())(any())).thenReturn(Future(Right(testServiceResponseSuccess)))
+        when(mockService.registerIndWithUtr(eqTo(testFrontendRequestWithUtr))(any()))
+          .thenReturn(Future(Right(testServiceResponseSuccess)))
 
         val application = applicationBuilder()
           .overrides(
@@ -220,7 +222,8 @@ class RegistrationControllerSpec extends SpecBase {
       }
 
       "must return not found response when the service cannot retrieve a business partner record" in {
-        when(mockService.registerIndWithUtr(any())(any())).thenReturn(Future(Left(NotFoundError)))
+        when(mockService.registerIndWithUtr(eqTo(testFrontendRequestWithUtr))(any()))
+          .thenReturn(Future(Left(NotFoundError)))
 
         val application = applicationBuilder()
           .overrides(
@@ -241,7 +244,8 @@ class RegistrationControllerSpec extends SpecBase {
       }
 
       "must return internal server error response when the service returns an unexpected error" in {
-        when(mockService.registerIndWithUtr(any())(any())).thenReturn(Future(Left(InternalServerError)))
+        when(mockService.registerIndWithUtr(eqTo(testFrontendRequestWithUtr))(any()))
+          .thenReturn(Future(Left(InternalServerError)))
 
         val application = applicationBuilder()
           .overrides(
@@ -282,7 +286,7 @@ class RegistrationControllerSpec extends SpecBase {
       "must return success response when the service can retrieve a business record" in {
         val expectedOrgResponse = testServiceOrganisationResponseBody.as[RegWithIdOrgFrontendResponse]
 
-        when(mockService.registerUserEntryOrgWithId(any())(any()))
+        when(mockService.registerUserEntryOrgWithId(eqTo(testOrganisationWithUtrUserEntryRequestModel))(any()))
           .thenReturn(Future.successful(Right(expectedOrgResponse)))
 
         val application = applicationBuilder()
@@ -304,7 +308,7 @@ class RegistrationControllerSpec extends SpecBase {
       }
 
       "must return not found response when the service cannot retrieve a business record" in {
-        when(mockService.registerUserEntryOrgWithId(any())(any()))
+        when(mockService.registerUserEntryOrgWithId(eqTo(testOrganisationWithUtrUserEntryRequestModel))(any()))
           .thenReturn(Future.successful(Left(NotFoundError)))
 
         val application = applicationBuilder()
@@ -326,7 +330,7 @@ class RegistrationControllerSpec extends SpecBase {
       }
 
       "must return internal server error response when the service returns an unexpected error" in {
-        when(mockService.registerUserEntryOrgWithId(any())(any()))
+        when(mockService.registerUserEntryOrgWithId(eqTo(testOrganisationWithUtrUserEntryRequestModel))(any()))
           .thenReturn(Future.successful(Left(InternalServerError)))
 
         val application = applicationBuilder()
@@ -369,7 +373,7 @@ class RegistrationControllerSpec extends SpecBase {
       "must return success response when the service can retrieve a business record" in {
         val expectedOrgResponse = testServiceOrganisationResponseBody.as[RegWithIdOrgFrontendResponse]
 
-        when(mockService.registerAutoMatchOrgWithId(any())(any()))
+        when(mockService.registerAutoMatchOrgWithId(eqTo(testOrganisationWithUtrAutoMatchRequestModel))(any()))
           .thenReturn(Future.successful(Right(expectedOrgResponse)))
 
         val application = applicationBuilder()
@@ -391,7 +395,7 @@ class RegistrationControllerSpec extends SpecBase {
       }
 
       "must return not found response when the service cannot retrieve a business record" in {
-        when(mockService.registerAutoMatchOrgWithId(any())(any()))
+        when(mockService.registerAutoMatchOrgWithId(eqTo(testOrganisationWithUtrAutoMatchRequestModel))(any()))
           .thenReturn(Future.successful(Left(NotFoundError)))
 
         val application = applicationBuilder()
@@ -413,7 +417,7 @@ class RegistrationControllerSpec extends SpecBase {
       }
 
       "must return internal server error response when the service returns an unexpected error" in {
-        when(mockService.registerAutoMatchOrgWithId(any())(any()))
+        when(mockService.registerAutoMatchOrgWithId(eqTo(testOrganisationWithUtrAutoMatchRequestModel))(any()))
           .thenReturn(Future.successful(Left(InternalServerError)))
 
         val application = applicationBuilder()
@@ -476,6 +480,7 @@ class RegistrationControllerSpec extends SpecBase {
           |""".stripMargin
 
       val frontendRequestJson: JsValue = Json.parse(frontendRequestJsonStr)
+      val frontendRequest              = frontendRequestJson.as[RegWithoutIdIndFrontendRequest]
 
       "must return OK when the service returns a successful response" in {
         val apiResponse =
@@ -483,7 +488,7 @@ class RegistrationControllerSpec extends SpecBase {
             safeId = "SAFE123456"
           )
 
-        when(mockService.registerIndWithoutId(any())(any()))
+        when(mockService.registerIndWithoutId(eqTo(frontendRequest))(any()))
           .thenReturn(EitherT.rightT[Future, ApiError](apiResponse))
 
         val application = applicationBuilder()
@@ -504,7 +509,7 @@ class RegistrationControllerSpec extends SpecBase {
       }
 
       "must return internal server error when the service returns NotFoundError" in {
-        when(mockService.registerIndWithoutId(any())(any()))
+        when(mockService.registerIndWithoutId(eqTo(frontendRequest))(any()))
           .thenReturn(EitherT.leftT[Future, RegWithoutIdFrontendResponse](NotFoundError))
 
         val application = applicationBuilder()
@@ -524,7 +529,7 @@ class RegistrationControllerSpec extends SpecBase {
       }
 
       "must return internal server error when the service returns InternalServerError" in {
-        when(mockService.registerIndWithoutId(any())(any()))
+        when(mockService.registerIndWithoutId(eqTo(frontendRequest))(any()))
           .thenReturn(EitherT.leftT[Future, RegWithoutIdFrontendResponse](InternalServerError))
 
         val application = applicationBuilder()
@@ -544,7 +549,7 @@ class RegistrationControllerSpec extends SpecBase {
       }
 
       "must return internal server error when the service returns JsonValidationError" in {
-        when(mockService.registerIndWithoutId(any())(any()))
+        when(mockService.registerIndWithoutId(eqTo(frontendRequest))(any()))
           .thenReturn(EitherT.leftT[Future, RegWithoutIdFrontendResponse](JsonValidationError))
 
         val application = applicationBuilder()
@@ -586,6 +591,7 @@ class RegistrationControllerSpec extends SpecBase {
           |""".stripMargin
 
       val frontendRequestJson: JsValue = Json.parse(frontendRequestJsonStr)
+      val frontendRequest              = frontendRequestJson.as[RegWithoutIdOrgFrontendRequest]
 
       "must return OK when the service returns a successful response" in {
         val apiResponse =
@@ -593,7 +599,7 @@ class RegistrationControllerSpec extends SpecBase {
             safeId = "SAFE123456"
           )
 
-        when(mockService.registerOrgWithoutId(any())(any()))
+        when(mockService.registerOrgWithoutId(eqTo(frontendRequest))(any()))
           .thenReturn(EitherT.rightT[Future, ApiError](apiResponse))
 
         val application = applicationBuilder()
@@ -614,7 +620,7 @@ class RegistrationControllerSpec extends SpecBase {
       }
 
       "must return internal server error when the service returns NotFoundError" in {
-        when(mockService.registerOrgWithoutId(any())(any()))
+        when(mockService.registerOrgWithoutId(eqTo(frontendRequest))(any()))
           .thenReturn(EitherT.leftT[Future, RegWithoutIdFrontendResponse](NotFoundError))
 
         val application = applicationBuilder()
@@ -634,7 +640,7 @@ class RegistrationControllerSpec extends SpecBase {
       }
 
       "must return internal server error when the service returns InternalServerError" in {
-        when(mockService.registerOrgWithoutId(any())(any()))
+        when(mockService.registerOrgWithoutId(eqTo(frontendRequest))(any()))
           .thenReturn(EitherT.leftT[Future, RegWithoutIdFrontendResponse](InternalServerError))
 
         val application = applicationBuilder()
@@ -654,7 +660,7 @@ class RegistrationControllerSpec extends SpecBase {
       }
 
       "must return internal server error when the service returns JsonValidationError" in {
-        when(mockService.registerOrgWithoutId(any())(any()))
+        when(mockService.registerOrgWithoutId(eqTo(frontendRequest))(any()))
           .thenReturn(EitherT.leftT[Future, RegWithoutIdFrontendResponse](JsonValidationError))
 
         val application = applicationBuilder()
