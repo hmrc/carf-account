@@ -76,7 +76,7 @@ class SubscriptionControllerSpec extends SpecBase {
   "SubscriptionController" - {
     "createSubscription" - {
       "must return success response when the connector successfully sends subscription information" in {
-        when(mockConnector.sendSubscriptionInformation(any())(any()))
+        when(mockConnector.sendSubscriptionInformation(eqTo(testSubscriptionRequest))(any()))
           .thenReturn(
             EitherT.rightT[Future, ApiError](
               HttpResponse(OK, testSuccessResponseBody)
@@ -103,7 +103,7 @@ class SubscriptionControllerSpec extends SpecBase {
       }
 
       "must return internal server error when the connector returns SERVICE_UNAVAILABLE (connector converts to Left)" in {
-        when(mockConnector.sendSubscriptionInformation(any())(any()))
+        when(mockConnector.sendSubscriptionInformation(eqTo(testSubscriptionRequest))(any()))
           .thenReturn(EitherT.leftT[Future, HttpResponse](InternalServerError))
 
         val application = applicationBuilder()
@@ -129,7 +129,7 @@ class SubscriptionControllerSpec extends SpecBase {
         val enrichedBody =
           """{"errorDetail":{"errorCode":"007","errorMessage":"Already registered"},"status":"already_registered"}"""
 
-        when(mockConnector.sendSubscriptionInformation(any())(any()))
+        when(mockConnector.sendSubscriptionInformation(eqTo(testSubscriptionRequest))(any()))
           .thenReturn(
             EitherT.rightT[Future, ApiError](
               HttpResponse(UNPROCESSABLE_ENTITY, enrichedBody)
@@ -160,7 +160,7 @@ class SubscriptionControllerSpec extends SpecBase {
         val duplicateSubmissionResponseBody =
           """{"errorDetail":{"errorCode":"015","errorMessage":"Invalid ID type"}}"""
 
-        when(mockConnector.sendSubscriptionInformation(any())(any()))
+        when(mockConnector.sendSubscriptionInformation(eqTo(testSubscriptionRequest))(any()))
           .thenReturn(
             EitherT.rightT[Future, ApiError](
               HttpResponse(UNPROCESSABLE_ENTITY, duplicateSubmissionResponseBody)
@@ -210,7 +210,7 @@ class SubscriptionControllerSpec extends SpecBase {
 
     "updateSubscription" - {
       "must return success response when the connector successfully sends subscription information" in {
-        when(mockConnector.updateSubscription(any())(any()))
+        when(mockConnector.updateSubscription(eqTo(testSubscriptionRequest))(any()))
           .thenReturn(
             EitherT.rightT[Future, (ApiError, Option[ErrorDetail])](
               HttpResponse(OK, testSuccessResponseBody)
@@ -249,7 +249,7 @@ class SubscriptionControllerSpec extends SpecBase {
           )
         )
 
-        when(mockConnector.updateSubscription(any())(any()))
+        when(mockConnector.updateSubscription(eqTo(testSubscriptionRequest))(any()))
           .thenReturn(EitherT.leftT[Future, HttpResponse]((InternalServerError, Some(errorDetail))))
 
         val application = applicationBuilder()
@@ -275,7 +275,7 @@ class SubscriptionControllerSpec extends SpecBase {
       }
 
       "must return internal server error when the connector returns InternalServerError without ErrorDetail" in {
-        when(mockConnector.updateSubscription(any())(any()))
+        when(mockConnector.updateSubscription(eqTo(testSubscriptionRequest))(any()))
           .thenReturn(EitherT.leftT[Future, HttpResponse]((InternalServerError, None)))
 
         val application = applicationBuilder()
@@ -335,7 +335,7 @@ class SubscriptionControllerSpec extends SpecBase {
           )
         )
 
-        when(mockConnector.displaySubscriptionInformation(any())(any()))
+        when(mockConnector.displaySubscriptionInformation(eqTo(testCarfId))(any()))
           .thenReturn(ResultT.fromValue(testSubscriptionDisplayResponse))
 
         val application = applicationBuilder()
@@ -358,7 +358,7 @@ class SubscriptionControllerSpec extends SpecBase {
       }
 
       "must return NotFound when the connector returns NotFoundError" in {
-        when(mockConnector.displaySubscriptionInformation(any())(any()))
+        when(mockConnector.displaySubscriptionInformation(eqTo(testCarfId))(any()))
           .thenReturn(ResultT.fromError(NotFoundError))
 
         val application = applicationBuilder()
@@ -380,7 +380,7 @@ class SubscriptionControllerSpec extends SpecBase {
       }
 
       "must return InternalServerError when the connector returns InternalServerError" in {
-        when(mockConnector.displaySubscriptionInformation(any())(any()))
+        when(mockConnector.displaySubscriptionInformation(eqTo(testCarfId))(any()))
           .thenReturn(ResultT.fromError(InternalServerError))
 
         val application = applicationBuilder()
@@ -402,7 +402,7 @@ class SubscriptionControllerSpec extends SpecBase {
       }
 
       "must return InternalServerError when the connector returns JsonValidationError" in {
-        when(mockConnector.displaySubscriptionInformation(any())(any()))
+        when(mockConnector.displaySubscriptionInformation(eqTo(testCarfId))(any()))
           .thenReturn(ResultT.fromError(JsonValidationError))
 
         val application = applicationBuilder()
