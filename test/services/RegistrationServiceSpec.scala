@@ -18,12 +18,15 @@ package services
 
 import base.SpecBase
 import cats.data.EitherT
-import org.mockito.ArgumentMatchers.any
+import org.mockito.ArgumentMatchers.{any, eq as eqTo}
+import org.mockito.ArgumentMatchers.{any, eq as eqTo}
+
 import org.mockito.Mockito.{reset, when}
+import uk.gov.hmrc.carfaccount.config.Constants.carfRegimeName
 import uk.gov.hmrc.carfaccount.connectors.RegistrationConnector
 import uk.gov.hmrc.carfaccount.models.{ApiError, InternalServerError, JsonValidationError, NotFoundError, UuidGen}
-import uk.gov.hmrc.carfaccount.models.requests.{AddressDetailsFrontend, ContactDetailsFrontend, RegWithIdAutoMatchOrgFrontendRequest, RegWithIdUserEntryOrgFrontendRequest, RegWithNinoIndFrontendRequest, RegWithUtrIndFrontendRequest, RegWithoutIdIndFrontendRequest, RegWithoutIdOrgFrontendRequest}
-import uk.gov.hmrc.carfaccount.models.responses.{AddressResponse, IndividualResponse, OrganisationResponse, RegWithIdApiResponse, RegWithIdApiResponseDetails, RegWithIdIndFrontendResponse, RegWithIdOrgFrontendResponse, RegWithoutIdApiResponse, RegWithoutIdApiResponseDetail, RegWithoutIdApiResponseDetails, RegWithoutIdFrontendResponse, ResponseCommon, ResponseDetail}
+import uk.gov.hmrc.carfaccount.models.requests.*
+import uk.gov.hmrc.carfaccount.models.responses.*
 import uk.gov.hmrc.carfaccount.services.RegistrationService
 
 import java.util.UUID
@@ -45,6 +48,9 @@ class RegistrationServiceSpec extends SpecBase {
       firstName = "Colin",
       lastName = "Cranberry"
     )
+
+  val testFrontendRequestIndWithNinoWithoutDob =
+    testFrontendRequestIndWithNino.copy(dateOfBirth = "")
 
   val testFrontendRequestIndWithUtr =
     RegWithUtrIndFrontendRequest(
@@ -171,6 +177,80 @@ class RegistrationServiceSpec extends SpecBase {
     )
   )
 
+  private def expectedIndividualWithIdRequest(
+      frontendRequest: RegWithNinoIndFrontendRequest
+  ): RegWithIdIndApiRequest =
+    RegWithIdIndApiRequest(
+      registerWithIDRequest = RegWithIdIndApiRequestDetails(
+        requestCommon = RequestCommon(carfRegimeName, mockUUIDGen, clock),
+        requestDetail = RequestDetailIndividual(frontendRequest)
+      )
+    )
+
+  private def expectedIndividualWithUtrRequest(
+      frontendRequest: RegWithUtrIndFrontendRequest
+  ): RegWithIdIndApiRequest =
+    RegWithIdIndApiRequest(
+      registerWithIDRequest = RegWithIdIndApiRequestDetails(
+        requestCommon = RequestCommon(carfRegimeName, mockUUIDGen, clock),
+        requestDetail = RequestDetailIndividual(frontendRequest)
+      )
+    )
+
+  private def expectedUserEntryOrgRequest(
+      frontendRequest: RegWithIdUserEntryOrgFrontendRequest
+  ): RegWithIdOrgApiRequest =
+    RegWithIdOrgApiRequest(
+      registerWithIDRequest = RegWithIdOrgApiRequestDetails(
+        requestCommon = RequestCommon(carfRegimeName, mockUUIDGen, clock),
+        requestDetail = RequestDetailOrgUserEntry(frontendRequest)
+      )
+    )
+
+  private def expectedAutoMatchOrgRequest(
+      frontendRequest: RegWithIdAutoMatchOrgFrontendRequest
+  ): RegWithIdOrgApiRequest =
+    RegWithIdOrgApiRequest(
+      registerWithIDRequest = RegWithIdOrgApiRequestDetails(
+        requestCommon = RequestCommon(carfRegimeName, mockUUIDGen, clock),
+        requestDetail = RequestDetailOrgCtAutoMatch(frontendRequest)
+      )
+    )
+
+  private def expectedIndWithoutIdRequest(
+      frontendRequest: RegWithoutIdIndFrontendRequest
+  ): RegWithoutIdApiRequest =
+    RegWithoutIdApiRequest(registerWithoutIDRequest =
+      RegWithoutIdApiRequestDetails(
+        requestCommon = RequestCommon(carfRegimeName, mockUUIDGen, clock),
+        requestDetail = RequestDetailIndividualWithoutId(
+          individual = IndividualDetailsWithoutId(
+            firstName = frontendRequest.firstName,
+            lastName = frontendRequest.lastName,
+            dateOfBirth = frontendRequest.dateOfBirth
+          ),
+          address = AddressDetailsApi.apply(frontendRequest.address),
+          contactDetails = frontendRequest.contactDetails
+        )
+      )
+    )
+
+  private def expectedOrgWithoutIdRequest(
+      frontendRequest: RegWithoutIdOrgFrontendRequest
+  ): RegWithoutIdApiRequest =
+    RegWithoutIdApiRequest(registerWithoutIDRequest =
+      RegWithoutIdApiRequestDetails(
+        requestCommon = RequestCommon(carfRegimeName, mockUUIDGen, clock),
+        requestDetail = RequestDetailOrganisationWithoutId(
+          organisation = OrganisationDetailsWithoutId(
+            organisationName = frontendRequest.organisationName
+          ),
+          address = AddressDetailsApi.apply(frontendRequest.address),
+          contactDetails = frontendRequest.contactDetails
+        )
+      )
+    )
+
   override def beforeEach(): Unit = {
     super.beforeEach()
     reset(mockConnector)
@@ -180,31 +260,45 @@ class RegistrationServiceSpec extends SpecBase {
   "RegistrationService" - {
     "registerIndividualWithNino [Nino]" - {
       "must return success frontend response when connector returns successful response to a REQ with a Dob" in {
-        when(mockConnector.individualWithId(any())(any()))
+        when(
+          mockConnector.individualWithId(eqTo(expectedIndividualWithIdRequest(testFrontendRequestIndWithNino)))(any())
+        )
           .thenReturn(EitherT.rightT[Future, ApiError](testAPIResponseIndividual))
         val result = testService.registerIndWithNino(testFrontendRequestIndWithNino).futureValue
         result mustBe Right(testFrontendResponse)
       }
       "must return success frontend response when connector returns successful response to a REQ without a Dob" in {
-        when(mockConnector.individualWithId(any())(any()))
+        when(
+          mockConnector.individualWithId(
+            eqTo(expectedIndividualWithIdRequest(testFrontendRequestIndWithNinoWithoutDob))
+          )(
+            any()
+          )
+        )
           .thenReturn(EitherT.rightT[Future, ApiError](testAPIResponseIndividual))
-        val result = testService.registerIndWithNino(testFrontendRequestIndWithUtr).futureValue
+        val result = testService.registerIndWithNino(testFrontendRequestIndWithNinoWithoutDob).futureValue
         result mustBe Right(testFrontendResponse)
       }
       "must return not found when the connector returns a not found" in {
-        when(mockConnector.individualWithId(any())(any()))
+        when(
+          mockConnector.individualWithId(eqTo(expectedIndividualWithIdRequest(testFrontendRequestIndWithNino)))(any())
+        )
           .thenReturn(EitherT.leftT[Future, RegWithIdApiResponse](NotFoundError))
         val result = testService.registerIndWithNino(testFrontendRequestIndWithNino).futureValue
         result mustBe Left(NotFoundError)
       }
       "must return an internal server error when the connector encounters an unexpected error" in {
-        when(mockConnector.individualWithId(any())(any()))
+        when(
+          mockConnector.individualWithId(eqTo(expectedIndividualWithIdRequest(testFrontendRequestIndWithNino)))(any())
+        )
           .thenReturn(EitherT.leftT[Future, RegWithIdApiResponse](InternalServerError))
         val result = testService.registerIndWithNino(testFrontendRequestIndWithNino).futureValue
         result mustBe Left(InternalServerError)
       }
       "must return an json validation error when the connector cannot parse the response" in {
-        when(mockConnector.individualWithId(any())(any()))
+        when(
+          mockConnector.individualWithId(eqTo(expectedIndividualWithIdRequest(testFrontendRequestIndWithNino)))(any())
+        )
           .thenReturn(EitherT.leftT[Future, RegWithIdApiResponse](JsonValidationError))
         val result = testService.registerIndWithNino(testFrontendRequestIndWithNino).futureValue
         result mustBe Left(JsonValidationError)
@@ -213,25 +307,33 @@ class RegistrationServiceSpec extends SpecBase {
 
     "registerIndividualWithUtr" - {
       "must return success frontend response model when the connector returns a successful response" in {
-        when(mockConnector.individualWithId(any())(any()))
+        when(
+          mockConnector.individualWithId(eqTo(expectedIndividualWithUtrRequest(testFrontendRequestIndWithUtr)))(any())
+        )
           .thenReturn(EitherT.rightT[Future, ApiError](testAPIResponseIndividual))
         val result = testService.registerIndWithUtr(testFrontendRequestIndWithUtr).futureValue
         result mustBe Right(testFrontendResponse)
       }
       "must return not found when the connector returns a not found" in {
-        when(mockConnector.individualWithId(any())(any()))
+        when(
+          mockConnector.individualWithId(eqTo(expectedIndividualWithUtrRequest(testFrontendRequestIndWithUtr)))(any())
+        )
           .thenReturn(EitherT.leftT[Future, RegWithIdApiResponse](NotFoundError))
         val result = testService.registerIndWithUtr(testFrontendRequestIndWithUtr).futureValue
         result mustBe Left(NotFoundError)
       }
       "must return an internal server error when the connector encounters an unexpected error" in {
-        when(mockConnector.individualWithId(any())(any()))
+        when(
+          mockConnector.individualWithId(eqTo(expectedIndividualWithUtrRequest(testFrontendRequestIndWithUtr)))(any())
+        )
           .thenReturn(EitherT.leftT[Future, RegWithIdApiResponse](InternalServerError))
         val result = testService.registerIndWithUtr(testFrontendRequestIndWithUtr).futureValue
         result mustBe Left(InternalServerError)
       }
       "must return an json validation error when the connector cannot parse the response" in {
-        when(mockConnector.individualWithId(any())(any()))
+        when(
+          mockConnector.individualWithId(eqTo(expectedIndividualWithUtrRequest(testFrontendRequestIndWithUtr)))(any())
+        )
           .thenReturn(EitherT.leftT[Future, RegWithIdApiResponse](JsonValidationError))
         val result = testService.registerIndWithUtr(testFrontendRequestIndWithUtr).futureValue
         result mustBe Left(JsonValidationError)
@@ -240,7 +342,13 @@ class RegistrationServiceSpec extends SpecBase {
 
     "registerUserEnteredOrganisationWithId" - {
       "must return success frontend response when the connector returns a successful response" in {
-        when(mockConnector.organisationWithID(any())(any()))
+        when(
+          mockConnector.organisationWithID(
+            eqTo(expectedUserEntryOrgRequest(testUserEnteredOrgWithUtrFrontendRequest))
+          )(
+            any()
+          )
+        )
           .thenReturn(EitherT.rightT[Future, ApiError](testApiResponseUserEntryOrg))
 
         val result =
@@ -250,7 +358,13 @@ class RegistrationServiceSpec extends SpecBase {
       }
 
       "must return not found when the connector returns a not found error" in {
-        when(mockConnector.organisationWithID(any())(any()))
+        when(
+          mockConnector.organisationWithID(
+            eqTo(expectedUserEntryOrgRequest(testUserEnteredOrgWithUtrFrontendRequest))
+          )(
+            any()
+          )
+        )
           .thenReturn(EitherT.leftT[Future, RegWithIdApiResponse](NotFoundError))
 
         val result =
@@ -260,7 +374,13 @@ class RegistrationServiceSpec extends SpecBase {
       }
 
       "must return an internal server error when the connector returns an unexpected error" in {
-        when(mockConnector.organisationWithID(any())(any()))
+        when(
+          mockConnector.organisationWithID(
+            eqTo(expectedUserEntryOrgRequest(testUserEnteredOrgWithUtrFrontendRequest))
+          )(
+            any()
+          )
+        )
           .thenReturn(EitherT.leftT[Future, RegWithIdApiResponse](InternalServerError))
 
         val result =
@@ -270,7 +390,13 @@ class RegistrationServiceSpec extends SpecBase {
       }
 
       "must return a json validation error when the connector cannot parse the response" in {
-        when(mockConnector.organisationWithID(any())(any()))
+        when(
+          mockConnector.organisationWithID(
+            eqTo(expectedUserEntryOrgRequest(testUserEnteredOrgWithUtrFrontendRequest))
+          )(
+            any()
+          )
+        )
           .thenReturn(EitherT.leftT[Future, RegWithIdApiResponse](JsonValidationError))
 
         val result =
@@ -282,7 +408,11 @@ class RegistrationServiceSpec extends SpecBase {
 
     "registerAutoMatchOrganisationWithId" - {
       "must return success frontend response when the connector returns a successful response" in {
-        when(mockConnector.organisationWithID(any())(any()))
+        when(
+          mockConnector.organisationWithID(eqTo(expectedAutoMatchOrgRequest(testAutoMatchOrgWithUtrFrontendRequest)))(
+            any()
+          )
+        )
           .thenReturn(EitherT.rightT[Future, ApiError](testApiResponseAutoMatchOrg))
 
         val result =
@@ -292,7 +422,11 @@ class RegistrationServiceSpec extends SpecBase {
       }
 
       "must return not found when the connector returns a not found error" in {
-        when(mockConnector.organisationWithID(any())(any()))
+        when(
+          mockConnector.organisationWithID(eqTo(expectedAutoMatchOrgRequest(testAutoMatchOrgWithUtrFrontendRequest)))(
+            any()
+          )
+        )
           .thenReturn(EitherT.leftT[Future, RegWithIdApiResponse](NotFoundError))
 
         val result =
@@ -302,7 +436,11 @@ class RegistrationServiceSpec extends SpecBase {
       }
 
       "must return an internal server error when the connector returns an unexpected error" in {
-        when(mockConnector.organisationWithID(any())(any()))
+        when(
+          mockConnector.organisationWithID(eqTo(expectedAutoMatchOrgRequest(testAutoMatchOrgWithUtrFrontendRequest)))(
+            any()
+          )
+        )
           .thenReturn(EitherT.leftT[Future, RegWithIdApiResponse](InternalServerError))
 
         val result =
@@ -312,7 +450,11 @@ class RegistrationServiceSpec extends SpecBase {
       }
 
       "must return a json validation error when the connector cannot parse the response" in {
-        when(mockConnector.organisationWithID(any())(any()))
+        when(
+          mockConnector.organisationWithID(eqTo(expectedAutoMatchOrgRequest(testAutoMatchOrgWithUtrFrontendRequest)))(
+            any()
+          )
+        )
           .thenReturn(EitherT.leftT[Future, RegWithIdApiResponse](JsonValidationError))
 
         val result =
@@ -335,7 +477,11 @@ class RegistrationServiceSpec extends SpecBase {
           )
         )
 
-        when(mockConnector.registerWithoutId(any())(any()))
+        when(
+          mockConnector.registerWithoutId(eqTo(expectedIndWithoutIdRequest(testRegWithoutIdIndFrontendRequest)))(
+            any()
+          )
+        )
           .thenReturn(EitherT.rightT[Future, ApiError](apiResponse))
 
         val result = testService.registerIndWithoutId(testRegWithoutIdIndFrontendRequest).value.futureValue
@@ -345,7 +491,11 @@ class RegistrationServiceSpec extends SpecBase {
 
       "return error when connector returns an error" in {
 
-        when(mockConnector.registerWithoutId(any())(any()))
+        when(
+          mockConnector.registerWithoutId(eqTo(expectedIndWithoutIdRequest(testRegWithoutIdIndFrontendRequest)))(
+            any()
+          )
+        )
           .thenReturn(EitherT.leftT[Future, RegWithoutIdApiResponseDetails](NotFoundError))
 
         val result = testService.registerIndWithoutId(testRegWithoutIdIndFrontendRequest).value.futureValue
@@ -354,7 +504,11 @@ class RegistrationServiceSpec extends SpecBase {
       }
 
       "must return an internal server error when the connector returns an internal server error" in {
-        when(mockConnector.registerWithoutId(any())(any()))
+        when(
+          mockConnector.registerWithoutId(eqTo(expectedIndWithoutIdRequest(testRegWithoutIdIndFrontendRequest)))(
+            any()
+          )
+        )
           .thenReturn(EitherT.leftT[Future, RegWithoutIdApiResponseDetails](InternalServerError))
 
         val result = testService.registerIndWithoutId(testRegWithoutIdIndFrontendRequest).value.futureValue
@@ -362,7 +516,11 @@ class RegistrationServiceSpec extends SpecBase {
       }
 
       "must return a json validation error when the connector returns json validation error" in {
-        when(mockConnector.registerWithoutId(any())(any()))
+        when(
+          mockConnector.registerWithoutId(eqTo(expectedIndWithoutIdRequest(testRegWithoutIdIndFrontendRequest)))(
+            any()
+          )
+        )
           .thenReturn(EitherT.leftT[Future, RegWithoutIdApiResponseDetails](JsonValidationError))
 
         val result = testService.registerIndWithoutId(testRegWithoutIdIndFrontendRequest).value.futureValue
@@ -383,7 +541,11 @@ class RegistrationServiceSpec extends SpecBase {
           )
         )
 
-        when(mockConnector.registerWithoutId(any())(any()))
+        when(
+          mockConnector.registerWithoutId(eqTo(expectedOrgWithoutIdRequest(testRegWithoutIdOrgFrontendRequest)))(
+            any()
+          )
+        )
           .thenReturn(EitherT.rightT[Future, ApiError](apiResponse))
 
         val result = testService.registerOrgWithoutId(testRegWithoutIdOrgFrontendRequest).value.futureValue
@@ -393,7 +555,11 @@ class RegistrationServiceSpec extends SpecBase {
 
       "return error when connector returns an error" in {
 
-        when(mockConnector.registerWithoutId(any())(any()))
+        when(
+          mockConnector.registerWithoutId(eqTo(expectedOrgWithoutIdRequest(testRegWithoutIdOrgFrontendRequest)))(
+            any()
+          )
+        )
           .thenReturn(EitherT.leftT[Future, RegWithoutIdApiResponseDetails](NotFoundError))
 
         val result = testService.registerOrgWithoutId(testRegWithoutIdOrgFrontendRequest).value.futureValue
@@ -402,7 +568,11 @@ class RegistrationServiceSpec extends SpecBase {
       }
 
       "must return an internal server error when the connector returns an internal server error" in {
-        when(mockConnector.registerWithoutId(any())(any()))
+        when(
+          mockConnector.registerWithoutId(eqTo(expectedOrgWithoutIdRequest(testRegWithoutIdOrgFrontendRequest)))(
+            any()
+          )
+        )
           .thenReturn(EitherT.leftT[Future, RegWithoutIdApiResponseDetails](InternalServerError))
 
         val result = testService.registerOrgWithoutId(testRegWithoutIdOrgFrontendRequest).value.futureValue
@@ -410,7 +580,11 @@ class RegistrationServiceSpec extends SpecBase {
       }
 
       "must return a json validation error when the connector returns json validation error" in {
-        when(mockConnector.registerWithoutId(any())(any()))
+        when(
+          mockConnector.registerWithoutId(eqTo(expectedOrgWithoutIdRequest(testRegWithoutIdOrgFrontendRequest)))(
+            any()
+          )
+        )
           .thenReturn(EitherT.leftT[Future, RegWithoutIdApiResponseDetails](JsonValidationError))
 
         val result = testService.registerOrgWithoutId(testRegWithoutIdOrgFrontendRequest).value.futureValue

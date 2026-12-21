@@ -18,7 +18,7 @@ package controllers
 
 import base.SpecBase
 import cats.data.EitherT
-import org.mockito.ArgumentMatchers.any
+import org.mockito.ArgumentMatchers.{any, eq as eqTo}
 import org.mockito.Mockito.{reset, when}
 import play.api.inject.bind
 import play.api.libs.json.{JsValue, Json}
@@ -29,6 +29,9 @@ import uk.gov.hmrc.carfaccount.connectors.RcaspConnector
 import uk.gov.hmrc.carfaccount.controllers.management.{routes, RcaspController}
 import uk.gov.hmrc.carfaccount.models
 import uk.gov.hmrc.carfaccount.models.*
+import uk.gov.hmrc.carfaccount.models.requests.createRcasp.RcaspRequest as CreateRcaspRequest
+import uk.gov.hmrc.carfaccount.models.requests.updateRcasp.RcaspRequest as UpdateRcaspRequest
+import uk.gov.hmrc.carfaccount.models.requests.deleteRcasp.RcaspRequest as DeleteRcaspRequest
 import uk.gov.hmrc.carfaccount.models.responses.*
 
 import scala.concurrent.Future
@@ -114,7 +117,7 @@ class RcaspControllerSpec extends SpecBase {
 
     "viewRcasp" - {
       "must return success response when the connector successfully sends GET request" in {
-        when(mockConnector.viewRcasps(any(), any())(any()))
+        when(mockConnector.viewRcasps(eqTo(exampleCarfId), eqTo(exampleRcaspId))(any()))
           .thenReturn(EitherT.rightT[Future, ApiError](testViewRcaspResponse))
 
         val application = applicationBuilder()
@@ -133,7 +136,7 @@ class RcaspControllerSpec extends SpecBase {
       }
 
       "must return a NotFound when the connector returns NotFoundError" in {
-        when(mockConnector.viewRcasps(any(), any())(any()))
+        when(mockConnector.viewRcasps(eqTo(exampleCarfId), eqTo(exampleRcaspId))(any()))
           .thenReturn(EitherT.leftT[Future, ViewRcaspResponse](NotFoundError))
 
         val application = applicationBuilder()
@@ -153,7 +156,7 @@ class RcaspControllerSpec extends SpecBase {
 
       "must return internal server error when connector returns" - {
         "InternalServerError" in {
-          when(mockConnector.viewRcasps(any(), any())(any()))
+          when(mockConnector.viewRcasps(eqTo(exampleCarfId), eqTo(exampleRcaspId))(any()))
             .thenReturn(EitherT.leftT[Future, ViewRcaspResponse](InternalServerError))
 
           val application = applicationBuilder()
@@ -172,7 +175,7 @@ class RcaspControllerSpec extends SpecBase {
         }
 
         "JsonValidationError" in {
-          when(mockConnector.viewRcasps(any(), any())(any()))
+          when(mockConnector.viewRcasps(eqTo(exampleCarfId), eqTo(exampleRcaspId))(any()))
             .thenReturn(EitherT.leftT[Future, ViewRcaspResponse](JsonValidationError))
 
           val application = applicationBuilder()
@@ -244,12 +247,13 @@ class RcaspControllerSpec extends SpecBase {
              |    }
              |  }
              |}
-             |
              |""".stripMargin
         )
 
+      val expectedCreateRequest = buildCreateOrgRcaspJson.as[CreateRcaspRequest]
+
       "must return success when the connector returns a submit rcasp response" in {
-        when(mockConnector.createRcasp(any())(any()))
+        when(mockConnector.createRcasp(eqTo(expectedCreateRequest))(any()))
           .thenReturn(
             EitherT.rightT[Future, ApiError](testCreateResponseBody)
           )
@@ -271,7 +275,7 @@ class RcaspControllerSpec extends SpecBase {
       }
 
       "must return Internal Server Error when the connector returns Internal server error" in {
-        when(mockConnector.createRcasp(any())(any()))
+        when(mockConnector.createRcasp(eqTo(expectedCreateRequest))(any()))
           .thenReturn(
             EitherT.leftT[Future, ApiError](models.InternalServerError)
           )
@@ -293,7 +297,7 @@ class RcaspControllerSpec extends SpecBase {
       }
 
       "must return Internal Server Error when the connector returns Json validation error" in {
-        when(mockConnector.createRcasp(any())(any()))
+        when(mockConnector.createRcasp(eqTo(expectedCreateRequest))(any()))
           .thenReturn(
             EitherT.leftT[Future, ApiError](JsonValidationError)
           )
@@ -394,8 +398,10 @@ class RcaspControllerSpec extends SpecBase {
            |""".stripMargin
       )
 
+      val expectedUpdateRequest = updateRequest.as[UpdateRcaspRequest]
+
       "must return success when the connector returns a submit rcasp response" in {
-        when(mockConnector.updateRcasp(any())(any()))
+        when(mockConnector.updateRcasp(eqTo(expectedUpdateRequest))(any()))
           .thenReturn(
             EitherT.rightT[Future, ApiError](testUpdateDeleteResponseBody)
           )
@@ -418,7 +424,7 @@ class RcaspControllerSpec extends SpecBase {
       }
 
       "must return Internal Server Error when the connector returns Internal server error" in {
-        when(mockConnector.updateRcasp(any())(any()))
+        when(mockConnector.updateRcasp(eqTo(expectedUpdateRequest))(any()))
           .thenReturn(
             EitherT.leftT[Future, ApiError](models.InternalServerError)
           )
@@ -440,7 +446,7 @@ class RcaspControllerSpec extends SpecBase {
       }
 
       "must return Internal Server Error when the connector returns Json validation error" in {
-        when(mockConnector.updateRcasp(any())(any()))
+        when(mockConnector.updateRcasp(eqTo(expectedUpdateRequest))(any()))
           .thenReturn(
             EitherT.leftT[Future, ApiError](JsonValidationError)
           )
@@ -511,8 +517,10 @@ class RcaspControllerSpec extends SpecBase {
            |""".stripMargin
       )
 
+      val expectedDeleteRequest = deleteRequest.as[DeleteRcaspRequest]
+
       "must return success when the connector returns a submit rcasp response" in {
-        when(mockConnector.deleteRcasp(any())(any()))
+        when(mockConnector.deleteRcasp(eqTo(expectedDeleteRequest))(any()))
           .thenReturn(
             EitherT.rightT[Future, ApiError](testUpdateDeleteResponseBody)
           )
@@ -535,7 +543,7 @@ class RcaspControllerSpec extends SpecBase {
       }
 
       "must return Internal Server Error when the connector returns Internal server error" in {
-        when(mockConnector.deleteRcasp(any())(any()))
+        when(mockConnector.deleteRcasp(eqTo(expectedDeleteRequest))(any()))
           .thenReturn(
             EitherT.leftT[Future, ApiError](models.InternalServerError)
           )
@@ -557,7 +565,7 @@ class RcaspControllerSpec extends SpecBase {
       }
 
       "must return Internal Server Error when the connector returns Json validation error" in {
-        when(mockConnector.deleteRcasp(any())(any()))
+        when(mockConnector.deleteRcasp(eqTo(expectedDeleteRequest))(any()))
           .thenReturn(
             EitherT.leftT[Future, ApiError](JsonValidationError)
           )
